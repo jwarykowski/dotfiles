@@ -129,6 +129,9 @@ fi
 # --- proton drive cli ---
 "$(dirname "$0")/../common/.local/bin/proton-drive-update"
 
+# --- openmono fonts ---
+"$(dirname "$0")/../common/.local/bin/openmono-update"
+
 # --- herdr plugins ---
 if installed herdr; then
   log "installing herdr plugins..."

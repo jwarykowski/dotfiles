@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# install or update the OpenMono fonts (OpenMono, Nerd and Kinky) from the
+# latest GitHub release, checking the published SHA-256
+set -euo pipefail
+
+case "$(uname -s)" in
+  Darwin) dir="$HOME/Library/Fonts/OpenMono" ;;
+  *) dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/OpenMono" ;;
+esac
+
+release=$(curl -fsSL https://api.github.com/repos/anomalyco/openmono/releases/latest |
+  jq -r '.tag_name as $t | .assets[] | select(.name == "OpenMonoAll.zip")
+    | [$t, .browser_download_url, (.digest // "")] | @tsv')
+IFS=$'\t' read -r version url digest <<<"$release"
+[[ -n ${url:-} && ${digest:-} == sha256:* ]] || {
+  echo "openmono-update: no OpenMonoAll.zip with a checksum in the latest release" >&2
+  exit 1
+}
+
+if [[ -f $dir/.version && $(<"$dir/.version") == "$version" ]]; then
+  echo "openmono $version is current"
+  exit 0
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL "$url" -o "$tmp/openmono.zip"
+if command -v sha256sum >/dev/null; then
+  got=$(sha256sum "$tmp/openmono.zip")
+else
+  got=$(shasum -a 256 "$tmp/openmono.zip")
+fi
+[[ ${got%% *} == "${digest#sha256:}" ]] || {
+  echo "openmono-update: checksum mismatch for $url" >&2
+  exit 1
+}
+
+unzip -q "$tmp/openmono.zip" -d "$tmp/fonts"
+rm -rf "$dir"
+mkdir -p "$dir"
+find "$tmp/fonts" -type f -name '*.ttf' -exec cp {} "$dir/" \;
+echo "$version" >"$dir/.version"
+if command -v fc-cache >/dev/null; then
+  fc-cache -f "$dir" >/dev/null
+fi
+echo "installed openmono $version ($(find "$dir" -name '*.ttf' | wc -l | tr -d ' ') fonts)"

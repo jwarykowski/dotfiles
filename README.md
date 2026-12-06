@@ -53,7 +53,7 @@
  │ ~/dotfiles ── stow --no-folding:  common/ + linux/ | mac/   → $HOME          │
  │   install.sh [--packages|--adopt|--profile] · scripts/install-packages-*     │
  │   ~/.local/bin: update · cleanup · systemctl-* · disk-report · screenrecord  │
- │   CI: shellcheck · stylua · luacheck · zsh -n                                │
+ │   CI: shellcheck · stylua · luacheck · zsh -n · gitleaks                     │
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 

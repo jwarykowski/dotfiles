@@ -19,6 +19,7 @@ dotnet = ["8", "10"]
 "pipx:llm" = "latest"
 "gem:cocoapods" = { version = "latest", os = ["macos"] }
 
+gitleaks = "latest"
 [settings]
 idiomatic_version_file_enable_tools = ["node", "ruby"]
 # running a missing tool's command installs it

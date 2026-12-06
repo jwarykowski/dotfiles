@@ -1,0 +1,6 @@
+[Unit]
+Description=Weekly read-only health report
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/sysdoctor report --notify

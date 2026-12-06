@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly read-only health report
+
+[Timer]
+OnCalendar=Mon 10:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

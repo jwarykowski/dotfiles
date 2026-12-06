@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# read-only health check: disk, memory, processes, caches, stale worktrees and
+# node_modules. `sysdoctor` prints the snapshot; `sysdoctor report` has claude
+# (no tools, snapshot only) rank fixes into ~/.cache/sysdoctor/<date>.md.
+# Never deletes anything; act on the report yourself.
+#
+# usage: sysdoctor [report [--notify]]
+#   SYSDOCTOR_DEV    repos to scan (default ~/development)
+#   SYSDOCTOR_STALE  days without commits before node_modules is stale (14)
+set -euo pipefail
+
+# launchd/systemd start with a bare PATH
+PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+dev="${SYSDOCTOR_DEV:-$HOME/development}"
+stale_days="${SYSDOCTOR_STALE:-14}"
+out_dir="${XDG_CACHE_HOME:-$HOME/.cache}/sysdoctor"
+os=$(uname -s)
+
+has() { command -v "$1" >/dev/null 2>&1; }
+section() { printf '\n## %s\n\n' "$1"; }
+# du exits 1 on any unreadable subfolder but still prints a usable total
+size() { du -sh "$1" 2>/dev/null | cut -f1 || true; }
+
+sizes() {
+  local p s
+  for p in "$@"; do
+    [[ -e "$p" ]] || continue
+    s=$(size "$p")
+    [[ -n "$s" ]] || continue
+    printf '%s\t%s\n' "$s" "${p/#$HOME/\~}"
+  done | sort -rh
+}
+
+system() {
+  section "system"
+  echo "host: $(uname -srm)"
+  echo "uptime: $(uptime | sed 's/^ *//')"
+  if [[ "$os" == Darwin ]]; then
+    echo "memory: $(($(sysctl -n hw.memsize) / 1073741824))G"
+    echo "swap: $(sysctl -n vm.swapusage)"
+    has memory_pressure && memory_pressure -Q 2>/dev/null | tail -1
+  else
+    free -h
+  fi
+  return 0
+}
+
+disk() {
+  section "disk"
+  if [[ "$os" == Darwin ]]; then
+    df -h / /System/Volumes/Data
+    echo
+    echo "local snapshots:"
+    tmutil listlocalsnapshots / 2>/dev/null | tail -n +2
+  else
+    df -h -x tmpfs -x devtmpfs -x squashfs -x overlay
+  fi
+}
+
+processes() {
+  section "processes"
+  echo "top cpu (cpu% mem% rss_kb command):"
+  ps -Ao pcpu,pmem,rss,comm | sed 1d | sort -rn | head -10 || true
+  echo
+  # rss alone misses compressed/swapped memory (a VM can hide 10G+ there)
+  if [[ "$os" == Darwin ]]; then
+    echo "top memory incl. compressed (top):"
+    top -l 1 -o mem -stats command,mem,cmprs -n 12 2>/dev/null | sed -n '/^COMMAND/,$p'
+  else
+    echo "top memory (rss_kb swap_kb command):"
+    awk 'FNR==1 && r {print r, w+0, n; r=w=0} /^Name:/{n=$2} /^VmRSS:/{r=$2} /^VmSwap:/{w=$2}
+      END{if(r) print r, w+0, n}' \
+      /proc/[0-9]*/status 2>/dev/null | sort -rn | head -12 || true
+  fi
+  echo
+  echo "many copies of one program (count total_rss_mb name):"
+  ps -Ao rss=,comm= | awk '{r=$1; $1=""; n=substr($0,2); sub(/.*\//,"",n); c[n]++; m[n]+=r}
+    END{for(k in c) if(c[k]>=5) printf "%5d %7.0f %s\n", c[k], m[k]/1024, k}' | sort -rn | head -10 || true
+  echo
+  echo "zombies by parent (count ppid parent):"
+  local ppid
+  ps -Ao ppid=,stat= | awk '$2 ~ /^Z/ {print $1}' | sort | uniq -c | sort -rn | head -5 |
+    while read -r n ppid; do
+      echo "  $n $ppid $(ps -o comm= -p "$ppid" 2>/dev/null)"
+    done
+}
+
+security() {
+  section "security"
+  if [[ "$os" == Darwin ]]; then
+    echo "filevault: $(fdesetup status 2>/dev/null)"
+    echo "firewall: $(/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null)"
+    echo "sip: $(csrutil status 2>/dev/null)"
+    echo "gatekeeper: $(spctl --status 2>/dev/null)"
+    echo "pending updates:"
+    softwareupdate -l 2>&1 | rg '^\s*\*' || echo "  none"
+  else
+    echo "selinux: $(getenforce 2>/dev/null || echo n/a)"
+    echo "firewalld: $(firewall-cmd --state 2>/dev/null || echo not running)"
+    echo "encrypted volumes: $(lsblk -no TYPE 2>/dev/null | rg -c crypt || echo 0)"
+    has dnf && echo "pending updates: $(dnf -q check-update 2>/dev/null | rg -c '^\S+\.\S+\s' || echo 0)"
+  fi
+  echo "ssh keys:"
+  local k
+  for k in "$HOME"/.ssh/*.pub; do
+    [[ -f "$k" ]] && ssh-keygen -lf "$k" 2>/dev/null | awk '{print "  " $NF, $1, $3}'
+  done
+  return 0
+}
+
+reclaimable() {
+  section "other reclaimable"
+  local old
+  old=$(find "$HOME/Downloads" -mindepth 1 -maxdepth 1 -mtime +90 -exec du -sk {} + 2>/dev/null |
+    awk '{s+=$1} END{printf "%.1fG", s/1048576}')
+  echo "downloads older than 90 days: $old"
+  sizes "$HOME/.Trash" "$HOME/.local/share/Trash" "$HOME/.android/avd" \
+    "$HOME/Library/Application Support/MobileSync/Backup" \
+    "$HOME/Library/Developer/Xcode/Archives" "$HOME/Library/Developer/Xcode/iOS DeviceSupport"
+}
+
+home_usage() {
+  section "largest in home"
+  sizes "$HOME"/* "$HOME"/.[!.]* | head -15 || true
+}
+
+caches() {
+  section "caches (rebuildable)"
+  local c=(
+    "$HOME/.npm" "$HOME/.cache" "$HOME/.cache/uv" "$HOME/.cache/pip"
+    "$HOME/.cache/mise" "$HOME/.cache/pre-commit" "$HOME/.cache/yarn"
+    "$HOME/.cache/go-build" "$HOME/.cargo/registry" "$HOME/.gradle/caches"
+    "$HOME/.nuget/packages" "$HOME/.local/share/pnpm/store"
+  )
+  if [[ "$os" == Darwin ]]; then
+    c+=(
+      "$HOME/Library/Caches" "$HOME/Library/pnpm/store"
+      "$HOME/Library/Developer/Xcode/DerivedData"
+      "$HOME/Library/Developer/CoreSimulator" "/Library/Developer/CoreSimulator"
+      "$HOME/Library/Containers/com.docker.docker" "$HOME/Library/Android"
+    )
+  else
+    c+=("$HOME/.local/share/containers" "$HOME/.var/app" "/var/cache/libdnf5")
+  fi
+  sizes "${c[@]}"
+}
+
+platform() {
+  if [[ "$os" == Darwin ]]; then
+    section "mac"
+    if has xcrun; then
+      echo "simulator runtimes:"
+      xcrun simctl runtime list 2>/dev/null | rg -v '^\s*$' || true
+      echo "booted simulators:"
+      xcrun simctl list devices booted 2>/dev/null | rg Booted || echo "  none"
+    fi
+    echo
+    echo "launch agents whose last run failed (pid status label):"
+    launchctl list 2>/dev/null | awk 'NR>1 && $2!="0" && $2!="-" && $3 !~ /^com\.apple\./'
+    if [[ -d "$HOME/Parallels" ]]; then
+      echo
+      echo "parallels vms:"
+      sizes "$HOME"/Parallels/*.pvm
+    fi
+    if has brew; then
+      echo
+      echo "brew cleanup -n: $(brew cleanup -n --prune=7 2>/dev/null | tail -1)"
+      echo "brew outdated: $(brew outdated -q 2>/dev/null | wc -l | tr -d ' ')"
+    fi
+  else
+    section "linux"
+    echo "failed units:"
+    systemctl --failed --no-legend --plain 2>/dev/null || true
+    systemctl --user --failed --no-legend --plain 2>/dev/null || true
+    has journalctl && journalctl --disk-usage 2>/dev/null
+    has rpm && echo "installed kernels: $(rpm -q kernel-core 2>/dev/null | wc -l)"
+  fi
+  return 0
+}
+
+docker_usage() {
+  has docker && docker info >/dev/null 2>&1 || return 0
+  section "docker"
+  docker system df
+}
+
+# worktrees (.git is a file) with their PR state; merged/closed + clean = removable
+worktrees() {
+  [[ -d "$dev" ]] || return 0
+  section "git worktrees in ${dev/#$HOME/\~}"
+  printf 'size\tlast commit\tdirty\tpr\tpath\n'
+  local g d br repo pr
+  find "$dev" -maxdepth 4 -name node_modules -prune -o -name .git -type f -print 2>/dev/null |
+    while read -r g; do
+      d=${g%/.git}
+      br=$(git -C "$d" branch --show-current 2>/dev/null)
+      pr=-
+      if [[ -n "$br" ]] && has gh; then
+        repo=$(git -C "$d" remote get-url origin 2>/dev/null | sed -E 's#.*github.com[:/]##;s#\.git$##')
+        pr=$(gh pr list -R "$repo" --head "$br" --state all --limit 1 \
+          --json number,state --jq '.[0] // empty | "#\(.number) \(.state)"' 2>/dev/null) || true
+        pr=${pr:-none}
+      fi
+      printf '%s\t%s\t%s\t%s\t%s\n' "$(size "$d")" \
+        "$(git -C "$d" log -1 --format=%cs 2>/dev/null)" \
+        "$(git -C "$d" status --porcelain 2>/dev/null | wc -l | tr -d ' ')" \
+        "$pr" "${d/#$HOME/\~}"
+    done
+}
+
+node_modules() {
+  [[ -d "$dev" ]] || return 0
+  section "node_modules in repos with no commit for ${stale_days}+ days"
+  local cutoff n top last
+  cutoff=$(($(date +%s) - stale_days * 86400))
+  find "$dev" -maxdepth 4 -name node_modules -type d -prune -print 2>/dev/null |
+    while read -r n; do
+      top=$(git -C "${n%/node_modules}" rev-parse --show-toplevel 2>/dev/null) || continue
+      last=$(git -C "$top" log -1 --format=%ct 2>/dev/null) || continue
+      ((last < cutoff)) || continue
+      printf '%s\t%s\n' "$(size "$n")" "${n/#$HOME/\~}"
+    done | sort -rh
+}
+
+snapshot() {
+  echo "# sysdoctor snapshot $(date '+%Y-%m-%d %H:%M')"
+  system
+  disk
+  processes
+  security
+  home_usage
+  caches
+  reclaimable
+  platform
+  docker_usage
+  worktrees
+  node_modules
+}
+
+read -r -d '' prompt <<'EOF' || true
+You are reviewing a read-only health snapshot of my computer (below). Write a
+short markdown report:
+
+- First line: one headline under 80 characters, e.g. "12G reclaimable, swap
+  pressure high", or "all good".
+- Then the top findings ranked by impact (disk space freed, memory or CPU
+  relief). For each: what it is, size or effect, risk, and the exact command to
+  fix it. Rebuildable caches are low risk; worktrees are removable only when
+  their PR is MERGED or CLOSED and dirty is 0 (use `git worktree remove`);
+  VMs, volumes with data and anything dirty need my judgement, so say so.
+- Memory: name what drives swap and pressure, including VMs (Docker, Parallels,
+  simulators) hiding in compressed memory, and many copies of one program
+  (forgotten sessions, old versions still running).
+- Security: flag disk encryption, firewall, SIP/SELinux or Gatekeeper being
+  off, pending OS updates, and weak SSH key types (RSA under 3072, DSA).
+- Skip anything small (under 1G) unless it signals a problem (failed units or
+  launch agents, runaway process, zombies, nearly full disk).
+- No preamble, no closing summary. Australian English.
+EOF
+
+notify() {
+  if [[ "$os" == Darwin ]]; then
+    osascript -e "display notification \"$2\" with title \"$1\"" >/dev/null 2>&1 || true
+  elif has notify-send; then
+    notify-send "$1" "$2" || true
+  fi
+}
+
+report() {
+  local notify_flag=${1:-} file snap
+  has claude || {
+    echo "sysdoctor: claude not found" >&2
+    exit 1
+  }
+  mkdir -p "$out_dir"
+  file="$out_dir/$(date +%F).md"
+  snap=$(snapshot 2>&1)
+  printf '%s\n\n%s\n' "$prompt" "$snap" | claude -p --tools "" >"$file"
+  printf '\n<details><summary>snapshot</summary>\n\n%s\n%s\n%s\n</details>\n' '```' "$snap" '```' >>"$file"
+  ln -sf "$file" "$out_dir/latest.md"
+  # keep 12 weeks of reports
+  find "$out_dir" -name '????-??-??.md' -mtime +84 -exec rm -f {} + 2>/dev/null || true
+  [[ "$notify_flag" == --notify ]] && notify "sysdoctor" "$(head -1 "$file") (~/.cache/sysdoctor/latest.md)"
+  echo "$file"
+}
+
+case "${1:-}" in
+  "") snapshot ;;
+  report) report "${2:-}" ;;
+  -h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)
+    echo "usage: sysdoctor [report [--notify]]" >&2
+    exit 2
+    ;;
+esac

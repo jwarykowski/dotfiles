@@ -85,11 +85,13 @@ if [ -d "$platform" ]; then
 fi
 
 # user services shipped in the platform package
-services=(herdr-todo-sync)
+services=(herdr-todo-sync sysdoctor)
 if [[ "$platform" == "linux" ]] && command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload || true
   for service in "${services[@]}"; do
-    systemctl --user enable --now "$service.service" ||
+    unit="$service.service"
+    [[ -f "$HOME/.config/systemd/user/$service.timer" ]] && unit="$service.timer"
+    systemctl --user enable --now "$unit" ||
       echo "could not enable $service (no user session?)" >&2
   done
 elif [[ "$platform" == "mac" ]]; then

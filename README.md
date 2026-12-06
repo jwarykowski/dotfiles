@@ -235,7 +235,7 @@ dotfiles/
 │   ├── .local/bin/             # shared scripts (pass-clear, op-to-pass, proton-drive-update, openmono-update, gdrive-to-proton)
 │   ├── .newsboat/              # newsboat rss reader
 │   ├── .ssh/
-│   │   ├── config.d/           # per-host snippets (forgejo, homelab)
+│   │   ├── config.d/           # per-host snippets (forgejo, homelab) + pq-kex (post-quantum key exchange only), yubikey
 │   │   └── config.template     # ssh config template
 │   ├── .editorconfig
 │   ├── .git-commit-template

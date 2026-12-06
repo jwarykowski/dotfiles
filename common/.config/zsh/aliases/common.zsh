@@ -24,3 +24,6 @@ alias ff="fzf --preview 'bat --color=always --style=numbers {}'"
 
 # projects
 alias dev="cd ~/development"
+
+# point gpg-agent at the inserted yubikey after swapping cards
+alias switch-yubikey="gpg-connect-agent 'scd serialno' 'learn --force' /bye"

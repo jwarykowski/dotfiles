@@ -91,6 +91,13 @@ command -v direnv >/dev/null && znap eval direnv 'direnv hook zsh'
 command -v mise >/dev/null && eval "$(mise activate zsh)"
 command -v zoxide >/dev/null && znap eval zoxide 'zoxide init zsh'
 
+# ssh through gpg-agent (enable-ssh-support): the yubikey's authentication subkey
+if command -v gpgconf >/dev/null; then
+  export GPG_TTY=$TTY
+  export SSH_AUTH_SOCK=$(gpgconf --list-dirs agent-ssh-socket)
+  gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1
+fi
+
 # bun globals (bun itself comes from mise); appended so mise's bun wins
 export BUN_INSTALL="$HOME/.bun"
 [[ -d "$BUN_INSTALL/bin" ]] && path+=("$BUN_INSTALL/bin")

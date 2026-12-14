@@ -1,0 +1,41 @@
+{
+  "worktrees": {
+    "directory": "~/development/worktrees"
+  },
+  "zoom": 1.2000000476837158,
+  "sounds": {
+    "enabled": true
+  },
+  "font": "Berkeley Mono",
+  "font_ligatures": false,
+  "terminal_line_height": 1,
+  "terminal_cell_width": 1,
+  "terminal_scroll_speed": 1,
+  "minimum_contrast": 1,
+  "appearance": "dark",
+  "colors": {
+    "accent": "#789978",
+    "accent_foreground": "#080808",
+    "background": "#080808",
+    "blocked": "#ffaa88",
+    "border": "#1f1f1f",
+    "canvas": "#080808",
+    "chrome": "#080808",
+    "dim": "#585858",
+    "done": "#789978",
+    "foreground": "#deeeed",
+    "hover": "#1f1f1f",
+    "idle": "#708090",
+    "input": "#3a3a3a",
+    "muted": "#708090",
+    "popover": "#1f1f1f",
+    "raised": "#1f1f1f",
+    "selected": "#3a3a3a",
+    "selection": "#3a3a3a",
+    "solid": "#789978",
+    "solid_foreground": "#080808",
+    "surface": "#141414",
+    "working": "#7788aa"
+  },
+  "telemetry": false
+}

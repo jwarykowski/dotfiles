@@ -17,7 +17,7 @@ case "$action" in
   restart) sudo systemctl restart "$service" ;;
   start)   sudo systemctl start "$service" ;;
   stop)    sudo systemctl stop "$service" ;;
-  logs)    journalctl -u "$service" --since "24 hours ago" --no-pager | bat --language=log ;;
+  logs)    systemctl-logs "$service" ;;
   enable)  sudo systemctl enable "$service" ;;
   disable) sudo systemctl disable "$service" ;;
 esac

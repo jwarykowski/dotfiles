@@ -12,9 +12,6 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools
 # cmake
 export CMAKE_GENERATOR="Ninja"
 
-# dotnet global tools (sdks come from mise)
-export PATH="$PATH:$HOME/.dotnet/tools"
-
 # go
 export GOPATH=$HOME/go
 export PATH=$PATH:$GOPATH/bin

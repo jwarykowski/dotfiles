@@ -51,7 +51,7 @@ alias glgg='git log --graph'
 alias glgga='git log --graph --decorate --all'
 alias glo='git log --reverse --oneline --decorate'
 alias glol="git log --graph --pretty=format:'%C(yellow)%h%Creset -%C(red)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
-alias glola="git log --graph --pretty=format:'%C(yellow)%h%Creset -%C(red)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit --all"
+alias glola='glol --all'
 
 # stash
 alias gsta='git stash push'

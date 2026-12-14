@@ -66,12 +66,14 @@ if (( $+commands[herdr] )); then
 fi
 
 if command -v fzf >/dev/null 2>&1; then
-  source <(fzf --zsh)
+  znap eval fzf "fzf --zsh # $(fzf --version)"
 fi
 
 # common aliases/utilities
 source_dir "$HOME/.config/zsh/aliases" "zsh"
 source_dir "$HOME/.config/zsh/functions" "zsh"
+
+typeset -U path
 
 # local additions/overrides
 if [[ -f "$HOME/.zshrc.local" ]]; then
@@ -100,5 +102,6 @@ fi
 
 # bun globals (bun itself comes from mise); appended so mise's bun wins
 export BUN_INSTALL="$HOME/.bun"
+[[ -d "$HOME/.dotnet/tools" ]] && path+=("$HOME/.dotnet/tools")
 [[ -d "$BUN_INSTALL/bin" ]] && path+=("$BUN_INSTALL/bin")
 [ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"

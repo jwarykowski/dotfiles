@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# recreate the herdr (tui) session's workspaces as herdr-app spaces: one tab per
+# folder, worktree spaces after their repo's so the app nests them. Programs
+# don't move: shells start fresh and claude panes are listed to resume.
+#
+# usage: herdr-app-import [--apply] [--skip NAME]...
+#   prints the plan; --apply creates the spaces (names already in the app are skipped)
+set -euo pipefail
+
+usage() { echo "usage: herdr-app-import [--apply] [--skip NAME]..." >&2; exit 2; }
+
+apply=false
+skip=()
+while (($#)); do
+  case $1 in
+    --apply) apply=true ;;
+    --skip) [[ $# -ge 2 ]] || usage; skip+=("$2"); shift ;;
+    *) usage ;;
+  esac
+  shift
+done
+
+workspaces=$(herdr workspace list)
+panes=$(herdr pane list)
+existing=$(herdr-app ls | jq -r '.spaces[].name')
+
+# a worktree's branch has a merged or closed pr and no open one (git can't see squash merges)
+done_branch() {
+  local branch count
+  branch=$(git -C "$1" branch --show-current 2>/dev/null) || return 1
+  [[ -n "$branch" ]] || return 1
+  count=$(cd "$1" && gh pr list --head "$branch" --state all --json state \
+    --jq 'if any(.[]; .state == "OPEN") then 0 else length end' 2>/dev/null) || return 1
+  [[ "${count:-0}" -gt 0 ]]
+}
+
+usable() {
+  [[ -d "$1" ]] || return 1
+  case $1 in /tmp/* | /private/tmp/* | /private/var/folders/*) return 1 ;; esac
+}
+
+resume=()
+while IFS=$'\t' read -r ws name checkout linked; do
+  if grep -qxF -- "$name" < <(printf "%s\n" "${skip[@]+"${skip[@]}"}"); then
+    echo "- $name: --skip"; continue
+  fi
+  if grep -qxF -- "$name" <<<"$existing"; then
+    echo "- $name: already a space"; continue
+  fi
+
+  folders=()
+  while IFS= read -r d; do
+    usable "$d" && folders+=("$d")
+  done < <(jq -r --arg ws "$ws" '.result.panes[] | select(.workspace_id == $ws) | .cwd' <<<"$panes" | awk '!seen[$0]++')
+
+  folder=$checkout
+  usable "$folder" || folder=${folders[0]:-}
+  if [[ -z "$folder" ]]; then
+    echo "- $name: no folder left"; continue
+  fi
+  if [[ "$linked" == true ]] && done_branch "$folder"; then
+    echo "- $name: pr merged or closed"; continue
+  fi
+
+  echo "+ $name  ${folder/#$HOME/\~}"
+  space=""
+  if $apply; then
+    space=$(herdr-app "do" space.new --name "$name" --folder "$folder" --tab "$(basename "$folder")" --focus false | jq -r .space)
+  fi
+  for d in "${folders[@]+"${folders[@]}"}"; do
+    [[ "$d" == "$folder" ]] && continue
+    echo "    + tab $(basename "$d")  ${d/#$HOME/\~}"
+    if $apply; then
+      herdr-app "do" tab.new --space "$space" --name "$(basename "$d")" --folder "$d" --focus false >/dev/null
+    fi
+  done
+
+  while IFS= read -r d; do
+    resume+=("$name: ${d/#$HOME/\~}")
+  done < <(jq -r --arg ws "$ws" '.result.panes[] | select(.workspace_id == $ws and .agent == "claude") | .cwd' <<<"$panes")
+done < <(jq -r '.result.workspaces | sort_by(.worktree.is_linked_worktree // false)[]
+  | [.workspace_id, .label, (.worktree.checkout_path // ""), (.worktree.is_linked_worktree // false)] | @tsv' <<<"$workspaces")
+
+if ((${#resume[@]})); then
+  echo
+  echo "claude panes to resume (claude --resume in a tab in that folder):"
+  printf '  %s\n' "${resume[@]}"
+fi
+$apply || echo $'\nplan only: run with --apply to create these spaces'

@@ -23,6 +23,7 @@ sudo dnf install -y \
   git-delta \
   gnome-connections \
   gnome-shell-extension-appindicator \
+  gpgme-devel \
   ImageMagick \
   jq \
   lua-devel \

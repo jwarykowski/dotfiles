@@ -1,0 +1,11 @@
+[Unit]
+Description=Notify when the YubiKey waits for a touch
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/share/mise/shims/yubikey-touch-detector --notify
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

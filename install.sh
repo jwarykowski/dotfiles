@@ -85,7 +85,7 @@ if [ -d "$platform" ]; then
 fi
 
 # user services shipped in the platform package
-services=(herdr-todo-sync sysdoctor)
+services=(herdr-todo-sync sysdoctor yubikey-touch-detector)
 if [[ "$platform" == "linux" ]] && command -v systemctl >/dev/null 2>&1; then
   systemctl --user daemon-reload || true
   for service in "${services[@]}"; do

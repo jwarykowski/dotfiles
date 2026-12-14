@@ -19,8 +19,10 @@ dotnet = ["8", "10"]
 "npm:ccstatusline" = "latest"
 "pipx:llm" = "latest"
 "gem:cocoapods" = { version = "latest", os = ["macos"] }
-
 gitleaks = "latest"
+# macOS reads the unified log (log stream), which needs an admin account
+"go:github.com/maximbaz/yubikey-touch-detector" = "latest"
+
 [settings]
 idiomatic_version_file_enable_tools = ["node", "ruby"]
 # running a missing tool's command installs it

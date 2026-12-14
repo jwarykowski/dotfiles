@@ -19,9 +19,7 @@ return {
 		"mason-org/mason.nvim",
 		cmd = "Mason",
 		event = lsp_events,
-		config = function()
-			require("mason").setup()
-		end,
+		opts = {},
 	},
 	{
 		-- formatters/linters, so every machine gets the same toolchain
@@ -143,6 +141,21 @@ return {
 				},
 			})
 			vim.lsp.enable("roslyn_ls")
+
+			-- TS 7 dropped tsserver.js, which ts_ls needs: tsc --lsp takes those projects
+			local ts_ls_root = vim.lsp.config.ts_ls.root_dir
+			vim.lsp.config("ts_ls", {
+				root_dir = function(bufnr, on_dir)
+					ts_ls_root(bufnr, function(root)
+						local ts = vim.fs.joinpath(root, "node_modules/typescript")
+						if vim.uv.fs_stat(ts) and not vim.uv.fs_stat(ts .. "/lib/tsserver.js") then
+							return
+						end
+						on_dir(root)
+					end)
+				end,
+			})
+			vim.lsp.enable("tsc")
 		end,
 	},
 }

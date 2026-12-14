@@ -1,3 +1,9 @@
+local function pick(name, opts)
+	return function()
+		Snacks.picker[name](opts)
+	end
+end
+
 return {
 	"folke/snacks.nvim",
 	priority = 1000,
@@ -13,7 +19,7 @@ return {
 		},
 		image = { enabled = true },
 		notifier = { enabled = true, style = "minimal" },
-		lazygit = { enabled = true, configure = true, env = { TERM = "xterm-256color", DELTA_PAGER = "cat" } },
+		lazygit = { enabled = true, env = { TERM = "xterm-256color" } },
 		gitbrowse = { enabled = true },
 		gh = { enabled = true },
 		words = { enabled = true },
@@ -25,21 +31,8 @@ return {
 	},
 	keys = {
 		-- moonlander thumb keys (C-a / C-f); replaces increment and page-forward
-		{
-			"<C-a>",
-			function()
-				Snacks.picker.grep({ hidden = true })
-			end,
-			desc = "grep",
-		},
-		{
-			"<C-a>",
-			function()
-				Snacks.picker.grep_word()
-			end,
-			mode = "x",
-			desc = "grep selection",
-		},
+		{ "<C-a>", pick("grep", { hidden = true }), desc = "grep" },
+		{ "<C-a>", pick("grep_word"), mode = "x", desc = "grep selection" },
 		{
 			"<C-f>",
 			function()
@@ -51,82 +44,40 @@ return {
 			end,
 			desc = "git files (files outside a repo)",
 		},
-		{
-			"<leader>,",
-			function()
-				Snacks.picker.buffers()
-			end,
-			desc = "buffers",
-		},
-		{
-			"<leader>/",
-			function()
-				Snacks.picker.grep({ hidden = true })
-			end,
-			desc = "grep",
-		},
-		{
-			"<leader>:",
-			function()
-				Snacks.picker.command_history()
-			end,
-			desc = "command history",
-		},
-		{
-			"<leader><space>",
-			function()
-				Snacks.picker.files()
-			end,
-			desc = "find files",
-		},
+		{ "<leader>,", pick("buffers"), desc = "buffers" },
+		{ "<leader>/", pick("grep", { hidden = true }), desc = "grep" },
+		{ "<leader>:", pick("command_history"), desc = "command history" },
+		{ "<leader><space>", pick("files"), desc = "find files" },
 		-- find
-		{
-			"<leader>fc",
-			function()
-				Snacks.picker.files({ cwd = vim.fn.stdpath("config") })
-			end,
-			desc = "find config file",
-		},
-		{
-			"<leader>fg",
-			function()
-				Snacks.picker.git_files()
-			end,
-			desc = "find git files",
-		},
-		{
-			"<leader>fr",
-			function()
-				Snacks.picker.recent()
-			end,
-			desc = "recent",
-		},
+		{ "<leader>fc", pick("files", { cwd = vim.fn.stdpath("config") }), desc = "find config file" },
+		{ "<leader>fg", pick("git_files"), desc = "find git files" },
+		{ "<leader>fr", pick("recent"), desc = "recent" },
 		-- toggles
 		{
 			"<leader>ud",
 			function()
-				Snacks.toggle.diagnostics()
+				Snacks.toggle.diagnostics():toggle()
 			end,
 			desc = "toggle diagnostics",
 		},
 		{
 			"<leader>us",
 			function()
-				Snacks.toggle.option("spell")
+				Snacks.toggle.option("spell"):toggle()
 			end,
 			desc = "toggle spell",
 		},
 		{
 			"<leader>uw",
 			function()
-				Snacks.toggle.option("wrap")
+				Snacks.toggle.option("wrap"):toggle()
 			end,
 			desc = "toggle wrap",
 		},
 		{
 			"<leader>uh",
 			function()
-				Snacks.toggle.inlay_hints()
+				Snacks.toggle.inlay_hints():toggle()
 			end,
 			desc = "toggle inlay hints",
 		},
@@ -146,27 +97,9 @@ return {
 			desc = "delete hidden buffers",
 		},
 		-- github
-		{
-			"<leader>ghi",
-			function()
-				Snacks.picker.gh_issue()
-			end,
-			desc = "gh issues",
-		},
-		{
-			"<leader>ghp",
-			function()
-				Snacks.picker.gh_pr()
-			end,
-			desc = "gh pull requests",
-		},
-		{
-			"<leader>ghd",
-			function()
-				Snacks.picker.gh_diff()
-			end,
-			desc = "gh pr diff",
-		},
+		{ "<leader>ghi", pick("gh_issue"), desc = "gh issues" },
+		{ "<leader>ghp", pick("gh_pr"), desc = "gh pull requests" },
+		{ "<leader>ghd", pick("gh_diff"), desc = "gh pr diff" },
 		{
 			"<leader>gB",
 			function()
@@ -184,160 +117,29 @@ return {
 			desc = "lazygit",
 		},
 		-- git
-		{
-			"<leader>gc",
-			function()
-				Snacks.picker.git_log()
-			end,
-			desc = "git commit log",
-		},
-		{
-			"<leader>gfc",
-			function()
-				Snacks.picker.git_log_file()
-			end,
-			desc = "git file commit log",
-		},
-		{
-			"<leader>gs",
-			function()
-				Snacks.picker.git_status({
-					layout = {
-						hidden = {},
-					},
-				})
-			end,
-			desc = "git status",
-		},
+		{ "<leader>gc", pick("git_log"), desc = "git commit log" },
+		{ "<leader>gfc", pick("git_log_file"), desc = "git file commit log" },
+		{ "<leader>gs", pick("git_status", { layout = { hidden = {} } }), desc = "git status" },
 		-- Grep
-		{
-			"<leader>sb",
-			function()
-				Snacks.picker.lines()
-			end,
-			desc = "buffer lines",
-		},
-		{
-			"<leader>sB",
-			function()
-				Snacks.picker.grep_buffers()
-			end,
-			desc = "grep open buffers",
-		},
-		{
-			"<leader>sw",
-			function()
-				Snacks.picker.grep_word()
-			end,
-			desc = "visual selection or word",
-			mode = { "n", "x" },
-		},
+		{ "<leader>sb", pick("lines"), desc = "buffer lines" },
+		{ "<leader>sB", pick("grep_buffers"), desc = "grep open buffers" },
+		{ "<leader>sw", pick("grep_word"), desc = "visual selection or word", mode = { "n", "x" } },
 		-- search
-		{
-			'<leader>s"',
-			function()
-				Snacks.picker.registers()
-			end,
-			desc = "registers",
-		},
-		{
-			"<leader>sa",
-			function()
-				Snacks.picker.autocmds()
-			end,
-			desc = "autocmds",
-		},
-		{
-			"<leader>sC",
-			function()
-				Snacks.picker.commands()
-			end,
-			desc = "commands",
-		},
-		{
-			"<leader>sd",
-			function()
-				Snacks.picker.diagnostics()
-			end,
-			desc = "diagnostics",
-		},
-		{
-			"<leader>sD",
-			function()
-				Snacks.picker.diagnostics_buffer()
-			end,
-			desc = "buffer diagnostics",
-		},
-		{
-			"<leader>sh",
-			function()
-				Snacks.picker.help()
-			end,
-			desc = "help pages",
-		},
-		{
-			"<leader>sH",
-			function()
-				Snacks.picker.highlights()
-			end,
-			desc = "highlights",
-		},
-		{
-			"<leader>sj",
-			function()
-				Snacks.picker.jumps()
-			end,
-			desc = "jumps",
-		},
-		{
-			"<leader>sk",
-			function()
-				Snacks.picker.keymaps()
-			end,
-			desc = "keymaps",
-		},
-		{
-			"<leader>sl",
-			function()
-				Snacks.picker.loclist()
-			end,
-			desc = "location list",
-		},
-		{
-			"<leader>sM",
-			function()
-				Snacks.picker.man()
-			end,
-			desc = "man pages",
-		},
-		{
-			"<leader>sm",
-			function()
-				Snacks.picker.marks()
-			end,
-			desc = "marks",
-		},
-		{
-			"<leader>sR",
-			function()
-				Snacks.picker.resume()
-			end,
-			desc = "resume",
-		},
-		{
-			"<leader>sq",
-			function()
-				Snacks.picker.qflist()
-			end,
-			desc = "quickfix list",
-		},
-		{
-			"<leader>su",
-			function()
-				Snacks.picker.undo()
-			end,
-			desc = "undo history",
-		},
+		{ '<leader>s"', pick("registers"), desc = "registers" },
+		{ "<leader>sa", pick("autocmds"), desc = "autocmds" },
+		{ "<leader>sC", pick("commands"), desc = "commands" },
+		{ "<leader>sd", pick("diagnostics"), desc = "diagnostics" },
+		{ "<leader>sD", pick("diagnostics_buffer"), desc = "buffer diagnostics" },
+		{ "<leader>sh", pick("help"), desc = "help pages" },
+		{ "<leader>sH", pick("highlights"), desc = "highlights" },
+		{ "<leader>sj", pick("jumps"), desc = "jumps" },
+		{ "<leader>sk", pick("keymaps"), desc = "keymaps" },
+		{ "<leader>sl", pick("loclist"), desc = "location list" },
+		{ "<leader>sM", pick("man"), desc = "man pages" },
+		{ "<leader>sm", pick("marks"), desc = "marks" },
+		{ "<leader>sR", pick("resume"), desc = "resume" },
+		{ "<leader>sq", pick("qflist"), desc = "quickfix list" },
+		{ "<leader>su", pick("undo"), desc = "undo history" },
 		{
 			"]]",
 			function()
@@ -352,62 +154,14 @@ return {
 			end,
 			desc = "previous reference",
 		},
-		{
-			"<leader>uC",
-			function()
-				Snacks.picker.colorschemes()
-			end,
-			desc = "colour schemes",
-		},
-		{
-			"<leader>qp",
-			function()
-				Snacks.picker.projects()
-			end,
-			desc = "projects",
-		},
+		{ "<leader>uC", pick("colorschemes"), desc = "colour schemes" },
+		{ "<leader>qp", pick("projects"), desc = "projects" },
 		-- LSP
-		{
-			"gd",
-			function()
-				Snacks.picker.lsp_definitions()
-			end,
-			desc = "goto definition",
-		},
-		{
-			"grr",
-			function()
-				Snacks.picker.lsp_references()
-			end,
-			desc = "references",
-		},
-		{
-			"gI",
-			function()
-				Snacks.picker.lsp_implementations()
-			end,
-			desc = "goto implementation",
-		},
-		{
-			"gy",
-			function()
-				Snacks.picker.lsp_type_definitions()
-			end,
-			desc = "goto t[y]pe Definition",
-		},
-		{
-			"<leader>ss",
-			function()
-				Snacks.picker.lsp_symbols()
-			end,
-			desc = "lsp symbols",
-		},
-		{
-			"<leader>sp",
-			function()
-				Snacks.picker.pickers()
-			end,
-			desc = "snack pickers",
-		},
+		{ "gd", pick("lsp_definitions"), desc = "goto definition" },
+		{ "grr", pick("lsp_references"), desc = "references" },
+		{ "gI", pick("lsp_implementations"), desc = "goto implementation" },
+		{ "gy", pick("lsp_type_definitions"), desc = "goto t[y]pe Definition" },
+		{ "<leader>ss", pick("lsp_symbols"), desc = "lsp symbols" },
+		{ "<leader>sp", pick("pickers"), desc = "snack pickers" },
 	},
 }

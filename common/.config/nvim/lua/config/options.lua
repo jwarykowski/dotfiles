@@ -5,7 +5,7 @@ vim.o.background = "dark"
 local opt = vim.opt
 
 opt.expandtab = true -- use spaces instead of tabs
-opt.wrap = false -- replaces opt.nowrap = true
+opt.wrap = false
 opt.shiftwidth = 2 -- size of an indent
 opt.softtabstop = 2 -- number of spaces tabs count for
 opt.tabstop = 2 -- number of spaces tabs count for
@@ -31,7 +31,6 @@ end
 opt.conceallevel = 0 -- no markdown renderer installed; keep raw markup visible
 
 -- folding (treesitter native)
-opt.foldcolumn = "0"
 opt.foldmethod = "expr"
 opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 opt.foldtext = "" -- keep fold line clean
@@ -44,7 +43,6 @@ vim.opt.undofile = true
 -- diagnostics configuration
 vim.diagnostic.config({
 	float = {
-		border = "rounded",
 		source = true,
 	},
 	severity_sort = true,

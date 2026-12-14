@@ -29,17 +29,13 @@ return {
 				desc = "git diff overlay",
 			},
 		},
-		config = function()
-			require("mini.diff").setup()
-		end,
+		opts = {},
 	},
 	{
 		"nvim-mini/mini.indentscope",
 		version = false,
 		event = "VeryLazy",
-		config = function()
-			require("mini.indentscope").setup()
-		end,
+		opts = {},
 	},
 	{
 		"nvim-mini/mini.operators",
@@ -53,9 +49,7 @@ return {
 		"nvim-mini/mini.pairs",
 		version = false,
 		event = "InsertEnter",
-		config = function()
-			require("mini.pairs").setup()
-		end,
+		opts = {},
 	},
 	{
 		"nvim-mini/mini.statusline",
@@ -110,8 +104,6 @@ return {
 		"nvim-mini/mini.surround",
 		version = false,
 		event = "VeryLazy",
-		config = function()
-			require("mini.surround").setup()
-		end,
+		opts = {},
 	},
 }

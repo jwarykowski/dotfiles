@@ -2,6 +2,7 @@ return {
 	{
 		"nvim-mini/mini.snippets",
 		version = false,
+		lazy = true,
 		config = function()
 			local gen_loader = require("mini.snippets").gen_loader
 

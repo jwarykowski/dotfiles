@@ -10,18 +10,12 @@ gui:
   showRandomTip: false
   showDivergenceFromBaseBranch: arrowAndNumber
   filterMode: fuzzy
-  commitLength:
-    show: true
   sidePanelWidth: 0.3
   expandFocusedSidePanel: true
 git:
   diffRenderers:
     - colorArg: always
-      command: delta --dark --features=lazygit
-  autoFetch: true
-  autoRefresh: true
-  fetchAll: true
-  mainBranches: [master, main]
+      command: delta --features=lazygit
   overrideGpg: true
   log:
     showGraph: always
@@ -63,7 +57,6 @@ customCommands:
       - type: input
         title: "Scope (optional)"
         key: Scope
-        initialValue: ""
       - type: input
         title: "Message"
         key: Message

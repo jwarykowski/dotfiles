@@ -224,6 +224,7 @@ dotfiles/
 │   │   ├── git/ignore          # global excludes (stow skips a top-level .gitignore)
 │   │   ├── ghostty/            # ghostty config and colour theme
 │   │   ├── herdr/              # herdr agent multiplexer
+│   │   ├── herdr-app/          # herdr desktop app: settings, tmux-prefix mod
 │   │   ├── lazygit/            # lazygit
 │   │   ├── mise/               # node, ruby, go, bun, uv, java, dotnet, npm globals
 │   │   ├── nvim/               # neovim
@@ -249,6 +250,7 @@ dotfiles/
 │   │   ├── ghostty/            # config.local: font size, clipboard
 │   │   ├── hypr/               # hyprland (lua), hypridle, hyprlock, hyprpaper
 │   │   ├── quickshell/         # bar, notifications, launcher, clipboard, power menu
+│   │   ├── systemd/user/       # herdr-todo-sync, sysdoctor, yubikey-touch-detector
 │   │   └── zsh/                # linux-only functions
 │   ├── .gnupg/                 # scdaemon: reach the yubikey through pcscd
 │   ├── .local/bin/             # linux scripts (auto on PATH)
@@ -265,9 +267,11 @@ dotfiles/
 ├── mac/                        # macos-specific configs
 │   ├── .config/
 │   │   ├── ghostty/            # config.local: font size, clipboard, macos-*
+│   │   ├── herdr-app/          # keys.json: mac keybindings
 │   │   └── zsh/                # mac-only aliases
 │   ├── .gnupg/                 # gpg agent config
 │   ├── Library/Application Support/bob/  # bob (neovim versions) config
+│   ├── Library/LaunchAgents/   # herdr-todo-sync, sysdoctor, yubikey-touch-detector
 │   ├── .local/bin/             # mac scripts (auto on PATH)
 │   │   ├── update              # update all packages + tools
 │   │   └── cleanup             # free disk space
